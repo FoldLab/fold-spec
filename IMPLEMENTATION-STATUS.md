@@ -6,7 +6,7 @@ This table describes **the supplied tools**, not every behavior a conforming ind
 |---|---|---|
 | JSON and structural validation | Strict UTF-8/duplicate/nonfinite/depth policy and bundled Draft 2020-12 schemas | BCP 47 syntax subset, not full IANA language registry validation |
 | Cross-field semantics | IDs, references, locales, status, instruction-run partitions, narration hashes, camera vectors, review evidence, core authoring cycles | Does not authenticate evidence or review the truth of prose |
-| Geometric validation | Rectangular disk topology, orientation/coverage checks, hinge seam constraints, finite positions, analytic sampled-edge bounds | No collision, finite-thickness, force simulation or physical user review |
+| Geometric validation | Rectangular disk topology, orientation/coverage checks, hinge seam constraints, finite positions, remesh common-refinement continuity within a work budget, analytic sampled-edge bounds | No collision, finite-thickness, force simulation or physical user review |
 | Operation boundaries | Bidirectional material vertex/edge-midpoint/centroid comparisons | Not a full overlay-arrangement proof for all possible remesh intersections |
 | Local layer relations | Face references and unit normals | No full overlap-region order/cycle/contact validator; display hints are not physical order proof |
 | Motion sampling | Analytic hinges/rigid handling, shared sampled positions, duration-weighted instruction runs | No real-time renderer, no arbitrary solver-generated complex folds |

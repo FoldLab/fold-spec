@@ -47,4 +47,4 @@ Keep source-step labels when splitting a tutorial. Update captions, tactile chec
 
 ## Working loop
 
-Write primary copy and tactile context; define references and branches; produce resolved motion; validate source continuity and edge behavior; inspect intermediate samples and final display; review with real paper and assistive technology. Store the actual review status. A mathematical invariant passing is not a substitute for a human being able to complete the fold.
+Write primary copy and tactile context; define references and branches; produce resolved motion; validate source continuity and edge behavior; inspect intermediate samples and final display; review with real paper and assistive technology. Use the [fold-logic review checklist](fold-logic-review.md) and store the actual review status. A mathematical invariant passing is not a substitute for a human being able to complete the fold.

@@ -6,6 +6,7 @@ Python 3.10+. `python tools/foldspec.py --help` lists public commands.
 from __future__ import annotations
 import argparse
 import hashlib
+from heapq import heappop, heappush
 import html
 import json
 import math
@@ -28,6 +29,7 @@ MAX_ARCHIVE = 64 * 1024 * 1024
 MAX_ENTRIES = 258
 MAX_DEPTH = 96
 MAX_THUMBNAIL = 1024 * 1024
+MAX_REMESH_PAIR_CHECKS = 2_000_000
 
 class SpecError(ValueError):
     def __init__(self, code: str, message: str, path: str = ''):
@@ -227,16 +229,92 @@ def material_position(mesh: dict, positions: list, p: list, eps=1e-7):
             return [va*positions[i][x]+vb*positions[j][x]+vc*positions[k][x] for x in range(3)]
     raise SpecError('E_COVERAGE','Material sample is not covered by previous mesh.')
 
-def continuity(prev_mesh,prev_positions,mesh,positions,eps):
-    # Both directions, plus edge midpoints and centroids: vertex-only checks miss lost bends.
-    for a,ap,b,bp in [(prev_mesh,prev_positions,mesh,positions),(mesh,positions,prev_mesh,prev_positions)]:
-        uv=[v['uvMm'] for v in a['vertices']]
-        samples=[(p,ap[i]) for i,p in enumerate(uv)]
-        for i,j in mesh_edges(a):samples.append((scale(add(uv[i],uv[j]),.5),scale(add(ap[i],ap[j]),.5)))
-        for f in a['faces']:
-            ids=f['vertices'];samples.append(([sum(uv[i][x] for i in ids)/3 for x in range(2)],[sum(ap[i][x] for i in ids)/3 for x in range(3)]))
-        for p,pos in samples:
-            require(norm(sub(pos,material_position(b,bp,p)))<=eps,'E_CONTINUITY','Geometry teleports or loses a bend at an operation boundary.')
+def _cross_2d(a, b):
+    return a[0]*b[1] - a[1]*b[0]
+
+
+def _triangles(mesh, positions):
+    uv = [tuple(v["uvMm"]) for v in mesh["vertices"]]
+    result = []
+    for face in mesh["faces"]:
+        ids = face["vertices"]
+        tri = tuple(uv[i] for i in ids)
+        x, y = zip(*tri)
+        result.append((min(x), max(x), min(y), max(y), tri, tuple(positions[i] for i in ids)))
+    return result
+
+
+def _weights(tri, p):
+    a, b, c = tri
+    ab, ac, ap = sub(b, a), sub(c, a), sub(p, a)
+    det = _cross_2d(ab, ac)
+    wb, wc = _cross_2d(ap, ac)/det, _cross_2d(ab, ap)/det
+    return 1-wb-wc, wb, wc
+
+
+def _on_embedding(triangle, p):
+    weights = _weights(triangle[4], p)
+    points = triangle[5]
+    return [math.fsum(w*q[k] for w, q in zip(weights, points)) for k in range(3)]
+
+
+def _overlay_vertices(a, b):
+    """Corners of the triangle intersection; collinear edges need only endpoints."""
+    for p in a:
+        if min(_weights(b, p)) >= -1e-12:
+            yield p
+    for p in b:
+        if min(_weights(a, p)) >= -1e-12:
+            yield p
+    for i, p in enumerate(a):
+        r = sub(a[(i+1)%3], p)
+        for j, q in enumerate(b):
+            s = sub(b[(j+1)%3], q)
+            det = _cross_2d(r, s)
+            if det == 0:
+                continue
+            qp = sub(q, p)
+            t, u = _cross_2d(qp, s)/det, _cross_2d(qp, r)/det
+            if 0 < t < 1 and 0 < u < 1:
+                yield add(p, scale(r, t))
+
+
+def continuity(prev_mesh, prev_positions, mesh, positions, eps, *, budget=None, path=''):
+    """Bound the displacement across the common piecewise-affine refinement."""
+    left = _triangles(prev_mesh, prev_positions)
+    right = _triangles(mesh, positions)
+    message = 'Geometry teleports or loses a bend at an operation boundary.'
+    old = {tuple(sorted(t[4])) for t in left}
+    new = {tuple(sorted(t[4])) for t in right}
+    if old == new:
+        uv_to_old = {tuple(v['uvMm']): p for v, p in zip(prev_mesh['vertices'], prev_positions)}
+        for v, p in zip(mesh['vertices'], positions):
+            require(norm(sub(p, uv_to_old[tuple(v['uvMm'])])) <= eps, 'E_CONTINUITY', message, path)
+        return
+
+    # Sweep x intervals, checking y bounds only across the two triangulations.
+    # Share the budget across all boundaries in one document.
+    if budget is None:
+        budget = [MAX_REMESH_PAIR_CHECKS]
+    active = ({}, {})
+    events = sorted((t[0], side, i, t) for side, triangles in enumerate((left, right))
+                    for i, t in enumerate(triangles))
+    ends = []
+    for x, side, i, t in events:
+        while ends and ends[0][0] < x:
+            _, prior_side, prior_i = heappop(ends)
+            del active[prior_side][prior_i]
+        for u in active[1-side].values():
+            budget[0] -= 1
+            require(budget[0] >= 0, 'E_LIMIT', 'Remesh continuity exceeds the reference comparison budget.', path)
+            if t[3] < u[2] or u[3] < t[2]:
+                continue
+            for p in _overlay_vertices(t[4], u[4]):
+                require(norm(sub(_on_embedding(t, p), _on_embedding(u, p))) <= eps,
+                        'E_CONTINUITY', message, path)
+        active[side][i] = t
+        heappush(ends, (t[1], side, i))
+
 
 def _hint(h,nfaces):
     require(len(h['ranks'])==nfaces and abs(norm(h['axis'])-1)<1e-6,'E_LAYER','Layer hint dimensions or unit axis invalid.')
@@ -248,7 +326,7 @@ def validate_geometry(d: dict) -> dict:
     for m in meshes.values():
         require(m['sheet'] in sheets,'E_REFERENCE','Mesh sheet is missing.');validate_mesh(m,sheets[m['sheet']],eps)
     require({m['sheet'] for m in meshes.values()}==set(sheets),'E_REFERENCE','Resolved geometry must include a mesh for every declared sheet.')
-    last={}; maximum=0.;intervals=0; crease_identities={}
+    last={}; maximum=0.;intervals=0; crease_identities={}; remesh_budget=[MAX_REMESH_PAIR_CHECKS]
     for op in ops.values():
         require(op['mesh'] in meshes and op['sheet'] in sheets,'E_REFERENCE','Missing operation mesh or sheet.')
         mesh=meshes[op['mesh']];require(mesh['sheet']==op['sheet'],'E_REFERENCE','Operation mesh is on a different sheet.')
@@ -297,10 +375,10 @@ def validate_geometry(d: dict) -> dict:
                 maximum=max(maximum,e);require(e<=tol['relativeEdge']+2e-8,'E_STRAIN','Initial operation edge error exceeds document budget.')
         start=positions_at(op,meshes,0);end=positions_at(op,meshes,1)
         if op['sheet'] in last:
-            pm,pp=last[op['sheet']];continuity(pm,pp,mesh,start,eps)
+            pm,pp=last[op['sheet']];continuity(pm,pp,mesh,start,eps,budget=remesh_budget,path=op['id'])
         else:require(all(norm(sub(p,[*v['uvMm'],0]))<=eps for p,v in zip(start,mesh['vertices'])),'E_INITIAL','First operation must begin with the original flat sheet.')
         last[op['sheet']]=(mesh,end)
-    return {'operations':len(ops),'triangles':sum(len(m['faces']) for m in meshes.values()),'sampledIntervals':intervals,'maxMeasuredRelativeEdgeError':maximum,'checks':'disk-topology,material-coverage,boundary-samples,analytic-edge-intervals'}
+    return {'operations':len(ops),'triangles':sum(len(m['faces']) for m in meshes.values()),'sampledIntervals':intervals,'maxMeasuredRelativeEdgeError':maximum,'checks':'disk-topology,material-coverage,remesh-overlay,analytic-edge-intervals'}
 
 def validate_authoring(d: dict) -> None:
     a=d.get('authoring')

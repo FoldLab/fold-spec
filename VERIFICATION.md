@@ -1,5 +1,9 @@
 # Verification record
 
+## Unreleased fold-logic checks
+
+The Fold Spec refinement was checked on Python 3.12.16: 157 unit tests passed, including five remesh continuity cases; four schemas, 11 source documents and 11 matching packages passed. An offline site build checked 61 HTML pages and 2,129 local references with no missing targets, duplicate IDs, scripts or remote resources. These checks do not certify physical folding. The edition-specific release evidence below remains historical.
+
 **Edition:** `1.0.0-draft.1` beta 1 · **Executed:** 25 September 2026 · **Environment:** Python 3.13.7 on Linux, jsonschema 4.26.0, mistune 3.2.1.
 
 The reference tools and supplied examples pass the checks below. This is an implementer-draft specification with explicitly limited reference tooling, **not** a claim of complete player conformance, physical correctness, or a deployed application. The machine-readable result is [verification-results.json](docs/verification-results.json).

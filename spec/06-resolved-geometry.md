@@ -39,9 +39,11 @@ The per-operation budget cannot exceed the document’s relative-edge tolerance.
 
 ## Continuity and topology changes
 
-The first operation on a sheet starts from `[u,v,0]`. Later operations start at the previous endpoint for that sheet. With a remesh, compare the old and new piecewise-linear embeddings over the material domain, including edge midpoints, centroids and changed crease lines; vertex-only equality is insufficient. No bend may vanish because a new triangulation omitted it.
+The first operation on a sheet starts from `[u,v,0]`. Later operations start at the previous endpoint for that sheet. The later operation MUST preserve the previous position of each original material point within `positionMm`, including through remeshing. A bend may not disappear just because a triangulation omitted it.
 
-At least the overlapping mesh refinement must agree within position tolerance. The reference checks vertices, midpoints and centroids in both directions; a general conforming implementation must also handle arbitrary crossing diagonals and local refinements, not assume those finite samples prove all possible embeddings equivalent.
+For triangulated, piecewise-affine embeddings, checking the common refinement is sufficient: compare positions at the vertices of each overlapping material-space triangle pair. These vertices are the triangle corners inside the other triangle and intersections between their edges, including crossings of different diagonals. Collinear boundaries require only the endpoints of their overlap. The difference between embeddings is affine inside each common cell, and the norm cannot exceed its maximum over the cell's vertices. A validator may use any equivalent method. When both triangulations coincide, comparisons at the corresponding material vertices suffice even if array order or IDs changed.
+
+Checking only vertices, midpoints and centroids of the two input meshes is not sufficient: their crossing edges can create new vertices at which the maximum discrepancy occurs. A validator that cannot finish the required check because of its resource policy MUST report the limit (`E_LIMIT`), not a valid continuity result or a known `E_CONTINUITY` violation. This is a position test, not a proof of layer ordering, contact, or physical feasibility.
 
 ## Partial models
 

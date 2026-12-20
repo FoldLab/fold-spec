@@ -6,7 +6,7 @@
 
 `instructions.steps` is the ordered user lesson. Every step has a stable ID, localized title/body, semantic kind, animation availability, zero or more `runs`, a reading pause, and tactile guidance. The body is the primary action in Animation, Text, narration and print views. Supplementary descriptions must not define an incompatible second recipe.
 
-A `run` names one geometric operation and an increasing `[from,to]` interval. Flattening runs across steps must cover every resolved operation, in operation order, from 0 to 1 exactly once with no gaps, overlap, or accidental repeat. A check/setup step can have no run. Multiple successive runs in a teaching step are allowed, but a novice-oriented writer SHOULD keep each physical instruction focused.
+A `run` names one geometric operation and an increasing `[from,to]` interval. Flattening runs across steps must cover every resolved operation, in operation order, from 0 to 1 exactly once with no gaps, overlap, or accidental repeat. A check/setup step can have no run. With no run and no physical action, the current paper pose is the preceding state (or the initial sheet if there has been no movement); a player with geometry available MUST NOT reset it to the flat sheet or a later pose. A step that changes the paper must not be disguised as a check to bypass the partial-animation rule. Camera changes alone do not change paper state. Multiple successive runs in a teaching step are allowed, but a novice-oriented writer SHOULD keep each physical instruction focused.
 
 Groups provide headings and related `stepIds`; they do not change playback order. Group membership is not an implicit loop or a command to repeat a fold.
 
@@ -38,6 +38,6 @@ Use an epoch/generation token or equivalent cancellation mechanism so a complete
 
 ## Text mode and accessibility
 
-Switching between Animation and Text preserves the selected step and any meaningful within-step progress. The text remains usable when geometry is unsupported. Manual navigation can focus the newly committed heading; automatic playback must not steal keyboard focus on every frame.
+Switching between Animation and Text preserves the selected step and any meaningful within-step progress. If Animation is restored while playback is stopped, immediately render the preserved state instead of waiting for the next seek or frame advance. Selecting a different step is distinct from switching view modes: by default its local playhead starts at the new step’s entry boundary, not the previous step’s progress. An explicit seek or restored bookmark may select a different progress within the new step. The text remains usable when geometry is unsupported. Manual navigation can focus the newly committed heading; automatic playback must not steal keyboard focus on every frame.
 
 Announce step changes and waiting state selectively, not every countdown tick. An implementation may expose an explicit “read each step” feature, but no audio or decorative animation starts just because a file is opened.

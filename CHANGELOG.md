@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — fold logic and playback refinements
+
+- Check continuity on the common refinement when an operation changes its material triangulation. A bounded validation run reports a limit separately from a geometry mismatch. Added regression tests for crossed diagonals, valid subdivision and reordered vertex storage.
+- Preserve the paper at a no-motion check or setup, restore the selected pose when returning to Animation, and do not carry a previous step's progress into a new step.
+- Add a practical authoring and release checklist for variant, layer, pocket, finish and motion evidence. No schema fields or edition changes.
+
 ## Unreleased — catalog, thumbnails and package index
 
 Adds, to the `1.0.0-draft.1` edition, everything a gallery needs to list a model from its single `.foldlab` file:
